@@ -45,7 +45,7 @@ If a re-encode comes out larger than the original, Crisp Shrink keeps the origin
 
 ## Free vs Pro
 
-**Free** — single files (PNG, JPEG, WebP, SVG), 3 files a day, up to 10 MB each, presets `web` and `lossless`. The web app gives this tier directly; the CLI and MCP server run in the same free tier without a license key.
+**Free** — single files (PNG, JPEG, WebP, SVG), 3 files a day, up to 10 MB each. The web app offers all six presets within that limit; the CLI and MCP server run without a license key on the `web` and `lossless` presets.
 
 **Pro — US$29 one-time, lifetime, 5 devices per key** — unlimited files, folder recursion, watch mode, every preset, `--max-kb`, `--format`, `--strip-meta`, PDF / GIF / AVIF / video compression, unlimited CLI and MCP use.
 
@@ -162,6 +162,8 @@ Environment:
 | `CRISP_SHRINK_OFFLINE=1` | Never contact the license server; use the cached license inside its 7-day grace. |
 
 ## Presets
+
+`Tier` is the CLI / MCP tier: without a license key the CLI and MCP server accept `web` and `lossless` only. The web app's free trial lets you pick any preset on this page within the 3-files-a-day limit.
 
 | id | Tier | Output | Quality | Size cap |
 | --- | --- | --- | --- | --- |
