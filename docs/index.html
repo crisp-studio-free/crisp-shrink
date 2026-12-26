@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crisp Shrink — Local image compressor (zero upload)</title>
+<meta name="description" content="Crisp Shrink compresses PNG, JPEG, WebP and SVG files entirely inside your browser. Nothing is uploaded. Free web app plus a $29 lifetime CLI and local MCP server." />
+<style>
+  :root {
+    --bg: #101215;
+    --panel: #15181d;
+    --panel-2: #191c22;
+    --line: rgba(255, 255, 255, .085);
+    --line-2: rgba(255, 255, 255, .14);
+    --text: #eaecf0;
+    --muted: #8a909c;
+    --dim: #5f6570;
+    --btn: #eaecf0;
+    --ink: #111317;
+    --ok: #9fe0b5;
+    --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "SUIT Variable", "Apple SD Gothic Neo", "Noto Sans KR", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(820px 480px at 88% -10%, rgba(255, 255, 255, .06), transparent 62%),
+      radial-gradient(640px 420px at -8% 108%, rgba(255, 255, 255, .028), transparent 60%);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  a { color: inherit; }
+  button, select, input { font-family: inherit; }
+  .shell { max-width: 1280px; margin: 0 auto; padding: 0 36px; }
+
+  /* header */
+  header.bar { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand .mark { width: 22px; height: 22px; display: block; }
+  .brand b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .brand span { font-family: var(--mono); font-size: 10px; letter-spacing: .13em; color: var(--dim); text-transform: uppercase; margin-left: 2px; }
+  .bar-right { display: flex; align-items: center; gap: 18px; }
+  .bar-right .quiet { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+  a.cta { display: inline-flex; align-items: center; gap: 8px; background: var(--btn); color: var(--ink); text-decoration: none; font-weight: 600; font-size: 13px; padding: 8px 14px; border-radius: 5px; letter-spacing: -.005em; white-space: nowrap; }
+  a.cta:hover { background: #fff; }
+  a.cta small { font-weight: 500; opacity: .62; font-size: 11.5px; }
+
+  /* hero */
+  section.hero { display: grid; grid-template-columns: 400px 1fr; gap: 36px; padding: 22px 0 16px; align-items: start; }
+  .hero h1 { margin: 0; font-size: 32px; line-height: 1.08; letter-spacing: -1px; font-weight: 650; color: #f3f4f6; }
+  .hero h1 em { font-style: normal; color: var(--muted); }
+  .hero p.lead { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; max-width: 380px; }
+  .hero p.lead b { color: #c9ccd4; font-weight: 500; }
+  ul.facts { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  ul.facts li { display: flex; gap: 9px; align-items: baseline; font-size: 12.5px; color: #b6bac4; }
+  ul.facts li i { font-family: var(--mono); font-style: normal; font-size: 9.5px; color: var(--dim); width: 46px; letter-spacing: .09em; flex: none; }
+
+  /* drop */
+  .drop {
+    border: 1px dashed var(--line-2);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255,255,255,.022), rgba(255,255,255,.006));
+    padding: 26px 24px 22px;
+    text-align: center;
+    transition: border-color .15s, background .15s;
+    cursor: pointer;
+  }
+  .drop.over { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .045); }
+  .drop .big { font-size: 16px; font-weight: 550; letter-spacing: -.01em; color: #e6e8ec; }
+  .drop .sub { margin-top: 5px; color: var(--muted); font-size: 12.5px; }
+  .drop .sub code { font-family: var(--mono); font-size: 11px; color: #a7acb8; }
+  .drop .pick { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.07); border: 1px solid var(--line-2); color: var(--text); border-radius: 5px; padding: 8px 13px; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .drop .pick:hover { background: rgba(255,255,255,.11); }
+  .drop .hint { margin-top: 10px; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--dim); text-transform: uppercase; }
+  .queued { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .queued .q { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: #c3c7d0; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; font-family: var(--mono); }
+  .queued .q span { color: var(--dim); }
+  .queued .q button { all: unset; cursor: pointer; color: var(--dim); font-size: 12px; padding: 0 1px; }
+  .queued .q button:hover { color: var(--text); }
+
+  /* controls */
+  section.controls { display: flex; align-items: stretch; gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 4px 0 0; }
+  .controls .group { padding: 10px 18px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  .controls .group:first-child { padding-left: 0; }
+  .controls .group.grow { flex: 1; }
+  .controls .group.end { border-right: 0; justify-content: center; align-items: flex-end; padding-right: 0; }
+  .lbl { font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  .preset { background: transparent; border: 1px solid var(--line-2); color: #c9ccd4; border-radius: 4px; padding: 6px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .preset small { display: block; font-family: var(--mono); font-size: 9px; color: var(--dim); letter-spacing: .02em; margin-top: 1px; }
+  .preset:hover { border-color: rgba(255,255,255,.3); }
+  .preset.on { background: var(--btn); color: var(--ink); border-color: var(--btn); }
+  .preset.on small { color: rgba(17,19,23,.62); }
+  select.fmt { background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 4px; padding: 6px 8px; font-size: 12px; min-width: 92px; }
+  input[type=range].q { width: 132px; accent-color: #eaecf0; }
+  .qrow { display: flex; align-items: center; gap: 10px; }
+  .qval { font-family: var(--mono); font-size: 12px; color: #d6d9df; min-width: 26px; }
+  button.go { background: var(--btn); color: var(--ink); border: 0; border-radius: 5px; padding: 11px 20px; font-weight: 650; font-size: 13.5px; cursor: pointer; letter-spacing: -.005em; white-space: nowrap; }
+  button.go:hover { background: #fff; }
+  button.go:disabled { opacity: .38; cursor: default; }
+  .controls .group.end .note { font-family: var(--mono); font-size: 9.5px; color: var(--dim); margin-top: 6px; letter-spacing: .04em; }
+
+  /* results */
+  section.results { padding: 18px 0 8px; }
+  .results-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .results-head h2 { margin: 0; font-size: 13px; font-weight: 550; letter-spacing: .01em; color: #d9dce2; }
+  .results-head .totals { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .results-head .totals b { color: var(--text); font-weight: 500; }
+  .results-head .totals .save { color: var(--ok); }
+  .empty { border: 1px solid var(--line); border-radius: 10px; padding: 28px 24px; color: var(--dim); font-size: 12.5px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .empty code { font-family: var(--mono); font-size: 11px; color: #8f95a1; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 11px; }
+  .card .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .card .name { font-size: 13px; font-weight: 550; color: #e9ebef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 54%; }
+  .card .name small { font-family: var(--mono); font-size: 10px; color: var(--dim); margin-left: 7px; font-weight: 400; }
+  .card .nums { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+  .card .nums .pct { font-family: var(--mono); font-size: 19px; font-weight: 600; color: var(--ok); letter-spacing: -.02em; }
+  .card .nums .pct.zero { color: var(--muted); }
+  .card .nums .sz { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .card .nums .sz b { color: #d5d8de; font-weight: 500; }
+  .compare { position: relative; height: 196px; border-radius: 6px; overflow: hidden; background: #0c0e11 repeating-conic-gradient(#15181d 0% 25%, #0f1114 0% 50%) 50% / 16px 16px; border: 1px solid var(--line); user-select: none; }
+  .compare.actual { overflow: auto; }
+  .compare img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; }
+  .compare.actual img { position: static; width: auto; height: auto; max-width: none; object-fit: none; }
+  .compare.actual img.before { position: absolute; }
+  .compare img.before { clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0); }
+  .compare .divider { position: absolute; top: 0; bottom: 0; left: var(--pos, 50%); width: 1px; background: rgba(255,255,255,.85); pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+  .compare .divider::after { content: ""; position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: #eaecf0; box-shadow: 0 2px 10px rgba(0,0,0,.5); z-index: 1; }
+  .compare .divider::before { content: "‹ ›"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -56%); font-size: 11px; color: #111317; z-index: 2; letter-spacing: 1px; }
+  .compare input[type=range] { position: absolute; inset: auto 0 0 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .compare.actual input[type=range] { display: none; }
+  .compare .tag { position: absolute; top: 8px; font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 6px; border-radius: 3px; background: rgba(10,12,15,.78); border: 1px solid rgba(255,255,255,.1); color: #c9ccd4; pointer-events: none; }
+  .compare .tag.b { left: 8px; }
+  .compare .tag.a { right: 8px; }
+  .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .card .meta { font-family: var(--mono); font-size: 10.5px; color: var(--dim); line-height: 1.5; }
+  .card .meta b { color: #9aa0ac; font-weight: 500; }
+  .card .actions { display: flex; gap: 6px; }
+  .btn-s { background: transparent; border: 1px solid var(--line-2); color: #d3d6dc; border-radius: 4px; padding: 5px 9px; font-size: 11.5px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn-s:hover { border-color: rgba(255,255,255,.34); color: #fff; }
+  .btn-s.solid { background: var(--btn); color: var(--ink); border-color: var(--btn); font-weight: 600; }
+  .btn-s.solid:hover { background: #fff; color: var(--ink); }
+
+  .notice { margin-top: 2px; border: 1px solid var(--line-2); background: rgba(255,255,255,.035); border-radius: 8px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .notice p { margin: 0; font-size: 12.5px; color: #c5c9d2; }
+  .notice p b { color: #fff; font-weight: 550; }
+  .notice p small { display: block; font-family: var(--mono); font-size: 10px; color: var(--dim); margin-top: 3px; letter-spacing: .02em; }
+
+  /* plans */
+  section.plans { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 14px; padding: 22px 0 8px; border-top: 1px solid var(--line); margin-top: 18px; }
+  .plan { padding: 4px 2px 0; }
+  .plan h3 { margin: 0 0 3px; font-size: 13px; font-weight: 600; letter-spacing: -.005em; color: #eef0f3; display: flex; align-items: baseline; gap: 8px; }
+  .plan h3 span { font-family: var(--mono); font-size: 10px; color: var(--dim); font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
+  .plan .price { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .plan .price b { color: var(--text); font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .plan li { font-size: 12px; color: #a9aeba; padding-left: 13px; position: relative; line-height: 1.45; }
+  .plan li::before { content: ""; position: absolute; left: 0; top: 7px; width: 4px; height: 4px; background: #6f7682; }
+  .plan li b { color: #d9dce2; font-weight: 500; }
+  .plan.pro li::before { background: #d7d9de; }
+  .plan .buy { margin-top: 12px; }
+  .plan .buy a.cta { font-size: 12.5px; padding: 8px 13px; }
+  .term { background: #0d0f12; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-family: var(--mono); font-size: 10.5px; line-height: 1.75; color: #9aa0ac; overflow: hidden; }
+  .term .lbl { display: block; margin-bottom: 6px; }
+  .term .c { color: #5f6570; }
+  .term .k { color: #e3e5e9; }
+  .term .p { color: #8fa0b8; }
+  footer.foot { display: flex; align-items: center; justify-content: space-between; padding: 16px 0 28px; margin-top: 16px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; color: var(--dim); text-transform: uppercase; }
+  footer.foot a { color: #9aa0ac; text-decoration: none; }
+  footer.foot a:hover { color: #fff; }
+
+  @media (max-width: 1080px) {
+    .shell { padding: 0 20px; }
+    section.hero { grid-template-columns: 1fr; gap: 20px; }
+    .controls { flex-wrap: wrap; }
+    .cards { grid-template-columns: 1fr; }
+    section.plans { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <a class="brand" href="#" aria-label="Crisp Shrink">
+      <svg class="mark" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="20" height="20" rx="5" stroke="#EAECEF" stroke-width="1.4"/>
+        <path d="M6 11.2 9.4 7.8l3.2 3.2-2 2 2 2 3.2-3.2" stroke="#EAECEF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14.6 6.4 16 5m0 0-1.4-1.4M16 5l1.4-1.4" stroke="#8A909C" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <b>Crisp Shrink</b>
+      <span>local · zero upload</span>
+    </a>
+    <div class="bar-right">
+      <span class="quiet">v1.0.0 · offline-ready</span>
+      <a class="cta" id="cta-top" href="https://buy.polar.sh/polar_cl_g87fihRVx2rSi1ccVBp4MAlq6Vd65nrPklpsc2gMREc" target="_blank" rel="noopener">Get Pro <small>$29 lifetime</small></a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1>Shrink the files.<br /><em>Keep them on this machine.</em></h1>
+      <p class="lead">Crisp Shrink re-encodes PNG, JPEG, WebP and SVG <b>inside your browser</b> with the HTML canvas — no upload, no account, no server logs. Drag files in, compare the result, download the smaller file.</p>
+      <ul class="facts">
+        <li><i>LOCAL</i>100% in-browser — 0 bytes sent to any server</li>
+        <li><i>BYTES</i>Real before / after size and dimensions</li>
+        <li><i>TARGET</i>One-click limits: under 500 KB or 1 MB</li>
+        <li><i>AGENT</i>CLI, folder watch and local MCP tools on Pro</li>
+      </ul>
+    </div>
+    <div>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop files or click to choose">
+        <div class="big">Drop images here to compress</div>
+        <div class="sub">PNG · JPEG · WebP · SVG &nbsp;—&nbsp; <code>Free: 3 files a day, up to 10 MB each</code></div>
+        <button class="pick" id="pick" type="button">Choose files</button>
+        <div class="hint">or paste with Ctrl / ⌘ + V</div>
+        <input id="file" type="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg,.png,.jpg,.jpeg,.webp" hidden />
+      </div>
+      <div class="queued" id="queue"></div>
+    </div>
+  </section>
+
+  <section class="controls" aria-label="Compression settings">
+    <div class="group grow">
+      <span class="lbl">Preset</span>
+      <div class="presets" id="presets">
+        <button class="preset on" data-preset="web" type="button">Web<small>WebP · q78 · 1920px</small></button>
+        <button class="preset" data-preset="email" type="button">Email<small>JPEG · q74 · 1280px</small></button>
+        <button class="preset" data-preset="sns" type="button">SNS<small>WebP · q80 · 1080px</small></button>
+        <button class="preset" data-preset="avatar" type="button">Avatar<small>WebP · q82 · 512px</small></button>
+        <button class="preset" data-preset="t500" type="button">≤ 500 KB<small>target mode</small></button>
+        <button class="preset" data-preset="t1m" type="button">≤ 1 MB<small>target mode</small></button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="lbl">Output</span>
+      <select class="fmt" id="format" aria-label="Output format">
+        <option value="auto">Preset default</option>
+        <option value="webp">WebP</option>
+        <option value="jpeg">JPEG</option>
+        <option value="png">PNG (lossless)</option>
+      </select>
+    </div>
+    <div class="group">
+      <span class="lbl">Quality</span>
+      <div class="qrow">
+        <input class="q" id="quality" type="range" min="30" max="95" value="78" aria-label="Quality" />
+        <span class="qval" id="qval">78</span>
+      </div>
+    </div>
+    <div class="group end">
+      <button class="go" id="go" type="button">Compress</button>
+      <span class="note" id="go-note">in-browser · canvas encoder</span>
+    </div>
+  </section>
+
+  <section class="results" id="results-section">
+    <div class="results-head">
+      <h2 id="results-title">Results</h2>
+      <div class="totals" id="totals"></div>
+    </div>
+    <div id="results">
+      <div class="empty" id="empty">
+        <span>Nothing compressed yet. Pick a preset, drop files above and press <b style="color:#c9ccd4">Compress</b>. Every result shows the exact bytes before and after.</span>
+        <code>examples: hero.png · shot.jpg · icon.svg</code>
+      </div>
+    </div>
+  </section>
+
+  <section class="plans" id="plans">
+    <div class="plan">
+      <h3>Free trial <span>this page</span></h3>
+      <div class="price"><b>$0</b> · no account</div>
+      <ul>
+        <li><b>3 files per day</b> in the browser app</li>
+        <li>PNG, JPEG, WebP, SVG · up to 10 MB each</li>
+        <li>Web, Email, SNS, Avatar and target presets</li>
+        <li>Before / after compare slider and ZIP download</li>
+      </ul>
+    </div>
+    <div class="plan pro">
+      <h3>Pro <span>lifetime</span></h3>
+      <div class="price"><b>$29</b> one-time · 5 devices per key</div>
+      <ul>
+        <li><b>Unlimited files</b>, folder recursion and watch mode</li>
+        <li><b>PDF</b>, <b>GIF</b>, <b>AVIF</b> and MP4 / MOV / WebM compression</li>
+        <li>Every preset, <b>--max-kb</b> targets, lossless metadata strip</li>
+        <li><b>Node CLI</b> and <b>local MCP server</b> — 4 tools for Claude Code, Cursor, Claude Desktop</li>
+      </ul>
+      <div class="buy"><a class="cta" id="cta-plan" href="https://buy.polar.sh/polar_cl_g87fihRVx2rSi1ccVBp4MAlq6Vd65nrPklpsc2gMREc" target="_blank" rel="noopener">Unlock Pro — $29 lifetime</a></div>
+    </div>
+    <div class="term" aria-label="Terminal usage">
+      <span class="lbl">Terminal &amp; agents</span>
+      <span class="c"># CLI</span><br />
+      <span class="p">$</span> <span class="k">node bin/crisp-shrink.mjs compress photo.png --preset web</span><br />
+      <span class="p">$</span> <span class="k">crisp-shrink inspect ./public --json</span><br />
+      <span class="p">$</span> <span class="k">crisp-shrink watch ./assets --preset 500kb</span><br />
+      <span class="c"># MCP (Claude Code / Cursor / Claude Desktop)</span><br />
+      <span class="p">$</span> <span class="k">claude mcp add crisp-shrink -- node ./mcp/server.mjs</span><br />
+      <span class="c"># tools: inspect_media · compress_image · optimize_svg · list_presets</span>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Crisp Shrink v1.0.0 · CS Crisp Studio · local only — no uploads, no analytics</span>
+    <span><a href="https://crisp-studio-hub.pages.dev/" target="_blank" rel="noopener">Store</a> &nbsp;·&nbsp; <a href="mailto:a27685608@gmail.com">a27685608@gmail.com</a></span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var CHECKOUT_URL = 'https://buy.polar.sh/polar_cl_g87fihRVx2rSi1ccVBp4MAlq6Vd65nrPklpsc2gMREc';
+  var PRICE_USD = 29;
+  var FREE_PER_DAY = 3;
+  var FREE_MAX_BYTES = 10 * 1024 * 1024;
+  var MAX_FILES = 12;
+
+  var PRESETS = {
+    web:    { label: 'Web',    format: 'webp', q: 0.78, max: 1920, target: 0 },
+    email:  { label: 'Email',  format: 'jpeg', q: 0.74, max: 1280, target: 0 },
+    sns:    { label: 'SNS',    format: 'webp', q: 0.80, max: 1080, target: 0 },
+    avatar: { label: 'Avatar', format: 'webp', q: 0.82, max: 512,  target: 0 },
+    t500:   { label: '500 KB', format: 'webp', q: 0.86, max: 2560, target: 500 * 1024 },
+    t1m:    { label: '1 MB',   format: 'webp', q: 0.86, max: 2560, target: 1024 * 1024 }
+  };
+
+  var state = { preset: 'web', format: 'auto', quality: null, queued: [], results: [], busy: false };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var drop = $('drop'), fileInput = $('file'), pick = $('pick'), queueEl = $('queue'), resultsEl = $('results');
+  var goBtn = $('go'), formatSel = $('format'), quality = $('quality'), qval = $('qval'), totalsEl = $('totals'), titleEl = $('results-title'), emptyEl = $('empty');
+
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+  function extOf(name) { var i = name.lastIndexOf('.'); return i >= 0 ? name.slice(i + 1).toLowerCase() : ''; }
+  function baseOf(name) { var i = name.lastIndexOf('.'); return i >= 0 ? name.slice(0, i) : name; }
+  function isSvg(file) { return file.type === 'image/svg+xml' || extOf(file.name) === 'svg'; }
+  function isSupported(file) { var e = extOf(file.name); return ['png', 'jpg', 'jpeg', 'webp', 'svg'].indexOf(e) >= 0 || /^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type); }
+
+  // ---- daily free counter (localStorage) ----
+  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function readUsage() {
+    try { var u = JSON.parse(localStorage.getItem('crisp-shrink:usage') || 'null'); if (u && u.date === todayKey()) return u; } catch (e) {}
+    return { date: todayKey(), count: 0 };
+  }
+  function writeUsage(u) { try { localStorage.setItem('crisp-shrink:usage', JSON.stringify(u)); } catch (e) {} }
+
+  // ---- queue ----
+  function addFiles(list) {
+    var files = Array.prototype.slice.call(list || []);
+    files.forEach(function (f) {
+      if (!isSupported(f)) { toast('Unsupported file: ' + f.name); return; }
+      if (state.queued.length >= MAX_FILES) return;
+      state.queued.push(f);
+    });
+    renderQueue();
+  }
+  function renderQueue() {
+    queueEl.innerHTML = '';
+    state.queued.forEach(function (f, i) {
+      var el = document.createElement('span');
+      el.className = 'q';
+      var name = document.createElement('b'); name.textContent = f.name; name.style.fontWeight = '500';
+      var sz = document.createElement('span'); sz.textContent = fmtBytes(f.size);
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove ' + f.name);
+      x.addEventListener('click', function () { state.queued.splice(i, 1); renderQueue(); });
+      el.appendChild(name); el.appendChild(sz); el.appendChild(x);
+      queueEl.appendChild(el);
+    });
+    goBtn.disabled = state.busy || state.queued.length === 0;
+  }
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1c2026;border:1px solid rgba(255,255,255,.18);color:#eaecf0;padding:9px 14px;border-radius:6px;font-size:12.5px;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3200);
+  }
+
+  // ---- controls ----
+  function currentSettings() {
+    var p = PRESETS[state.preset];
+    var fmt = state.format === 'auto' ? p.format : state.format;
+    var q = state.quality === null ? p.q : state.quality / 100;
+    if (fmt === 'png') q = 1;
+    return { preset: state.preset, format: fmt, q: q, max: p.max, target: p.target };
+  }
+  function syncControls() {
+    var p = PRESETS[state.preset];
+    var qInt = state.quality === null ? Math.round(p.q * 100) : state.quality;
+    quality.value = String(qInt); qval.textContent = String(qInt);
+    var effFmt = state.format === 'auto' ? p.format : state.format;
+    $('go-note').textContent = (effFmt === 'png' ? 'PNG · lossless' : effFmt.toUpperCase() + ' · q' + qInt) + (p.target ? ' · target ' + fmtBytes(p.target) : '') + (p.max ? ' · ≤' + p.max + 'px' : '');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (btn) {
+    btn.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.preset'), function (b) { b.classList.remove('on'); });
+      btn.classList.add('on');
+      state.preset = btn.getAttribute('data-preset');
+      state.quality = null;
+      syncControls();
+    });
+  });
+  formatSel.addEventListener('change', function () { state.format = formatSel.value; syncControls(); });
+  quality.addEventListener('input', function () { state.quality = Number(quality.value); syncControls(); });
+
+  // ---- encoding ----
+  function makeCanvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function encodeCanvas(canvas, format, q) {
+    return new Promise(function (resolve) {
+      var mime = format === 'jpeg' ? 'image/jpeg' : format === 'png' ? 'image/png' : 'image/webp';
+      canvas.toBlob(function (blob) {
+        if (blob && (format === 'png' || blob.type === mime || format !== 'webp')) resolve({ blob: blob, format: format });
+        else if (format === 'webp' && blob) resolve({ blob: blob, format: 'webp' });
+        else canvas.toBlob(function (b2) { resolve({ blob: b2, format: 'jpeg' }); }, 'image/jpeg', q);
+      }, mime, q);
+    });
+  }
+  function drawScaled(bitmap, w, h, format) {
+    var c = makeCanvas(w, h);
+    var ctx = c.getContext('2d');
+    if (format === 'jpeg') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    return c;
+  }
+  async function loadBitmap(file) {
+    if (window.createImageBitmap) { try { return await createImageBitmap(file); } catch (e) {} }
+    return await new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file); var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not decode ' + file.name)); };
+      img.src = url;
+    });
+  }
+  async function compressRaster(file, s) {
+    var bmp = await loadBitmap(file);
+    var iw = bmp.width || bmp.naturalWidth, ih = bmp.height || bmp.naturalHeight;
+    var scale = Math.min(1, s.max / Math.max(iw, ih));
+    var w = Math.max(1, Math.round(iw * scale)), h = Math.max(1, Math.round(ih * scale));
+    var fmt = s.format;
+    var q = Math.max(0.05, Math.min(1, s.q));
+    var best = await encodeCanvas(drawScaled(bmp, w, h, fmt), fmt, q);
+    var effQ = q;
+    var encFmt = best.format;
+    if (s.target && best.blob.size > s.target) {
+      if (encFmt !== 'png') {
+        var lo = 0.2, hi = q, bestB = null, bestQ = q;
+        while (lo <= hi) {
+          var mid = Math.round(((lo + hi) / 2) * 100) / 100;
+          var cand = await encodeCanvas(drawScaled(bmp, w, h, fmt), fmt, mid);
+          if (cand.blob.size <= s.target) { bestB = cand; bestQ = mid; lo = mid + 0.01; } else { hi = mid - 0.01; }
+        }
+        if (bestB) { best = bestB; effQ = bestQ; } else {
+          effQ = 0.2; best = await encodeCanvas(drawScaled(bmp, w, h, fmt), fmt, 0.2);
+        }
+      }
+      var sc = 0.85;
+      for (var i = 0; i < 6 && best.blob.size > s.target; i++) {
+        w = Math.max(16, Math.round(w * sc)); h = Math.max(16, Math.round(h * sc));
+        effQ = Math.min(q, 0.68);
+        best = await encodeCanvas(drawScaled(bmp, w, h, fmt), fmt, effQ);
+        if (encFmt !== 'png') {
+          var tries = 0;
+          while (best.blob.size > s.target && effQ > 0.28 && tries < 6) { effQ -= 0.07; best = await encodeCanvas(drawScaled(bmp, w, h, fmt), fmt, effQ); tries++; }
+        }
+        sc *= 0.85;
+      }
+    }
+    if (bmp.close) try { bmp.close(); } catch (e) {}
+    return { blob: best.blob, format: encFmt, quality: effQ, width: iw, height: ih, outWidth: w, outHeight: h };
+  }
+
+  // ---- SVG cleanup (subset of the CLI optimizer) ----
+  function fnum(raw) {
+    var n = Number(raw); if (!isFinite(n)) return raw;
+    var r = Math.round(n * 100) / 100;
+    var s = (Object.is(r, -0) ? 0 : r).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    if (s.indexOf('0.') === 0) s = s.slice(1); else if (s.indexOf('-0.') === 0) s = '-' + s.slice(2);
+    return s === '' || s === '-' ? '0' : s;
+  }
+  function optimizeSvgText(src) {
+    var s = String(src).replace(/^\uFEFF/, '');
+    s = s.replace(/<\?xml[\s\S]*?\?>/gi, '').replace(/<!DOCTYPE[^>]*>/gi, '').replace(/<!--[\s\S]*?-->/g, '');
+    s = s.replace(/<rdf:RDF\b[^>]*\/>|<rdf:RDF\b[^>]*>[\s\S]*?<\/rdf:RDF\s*>/g, '')
+         .replace(/<metadata\b[^>]*\/>|<metadata\b[^>]*>[\s\S]*?<\/metadata\s*>/gi, '')
+         .replace(/<(?:sodipodi|inkscape):namedview\b[^>]*\/>|<(?:sodipodi|inkscape):namedview\b[^>]*>[\s\S]*?<\/(?:sodipodi|inkscape):namedview\s*>/g, '')
+         .replace(/<cc:Work\b[^>]*>[\s\S]*?<\/cc:Work\s*>/g, '');
+    s = s.replace(/\s+(?:inkscape|sodipodi|rdf|cc|dc|sketch):[\w:.-]+\s*=\s*"[^"]*"/g, '').replace(/\s+data-name\s*=\s*"[^"]*"/g, '');
+    s = s.replace(/\s+xmlns:(?:inkscape|sodipodi|rdf|cc|dc|sketch)\s*=\s*"[^"]*"/g, '');
+    if (!/xlink:[a-zA-Z]/.test(s)) s = s.replace(/\s+xmlns:xlink\s*=\s*"[^"]*"/g, '');
+    s = s.replace(/>\s+</g, '><').replace(/\r?\n\s*/g, '').trim();
+    var numAttrs = ['d', 'points', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'stroke-width', 'viewBox', 'transform', 'offset', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-size'];
+    s = s.replace(/<([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g, function (whole, name, attrs, slash) {
+      if (name === 'style' || name === 'script') return whole;
+      var out = attrs.replace(/([\w:.-]+)\s*=\s*"([^"]*)"/g, function (m, an, av) {
+        if (numAttrs.indexOf(an) >= 0) av = av.replace(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g, function (n) { var f = fnum(n); return f.length < n.length ? f : n; });
+        if (['fill', 'stroke', 'stop-color', 'color'].indexOf(an) >= 0) av = av.replace(/#([0-9a-fA-F]{6})\b/g, function (m2, h) { h = h.toLowerCase(); return (h[0] === h[1] && h[2] === h[3] && h[4] === h[5]) ? '#' + h[0] + h[2] + h[4] : '#' + h; });
+        if (an === 'opacity' && av === '1') return '';
+        if (an === 'stroke' && av === 'none') return '';
+        if (an === 'stroke-linecap' && av === 'butt') return '';
+        if (an === 'stroke-linejoin' && av === 'miter') return '';
+        if (an === 'fill' && (av === '#000' || av === '#000000' || av === 'black')) return '';
+        return ' ' + an + '="' + av + '"';
+      }).replace(/\s+/g, ' ').replace(/\s+\/>$/, '/>').trim();
+      return '<' + name + (out ? ' ' + out : '') + (slash ? '/' : '') + '>';
+    });
+    return s;
+  }
+  async function compressSvg(file, s) {
+    var text = await file.text();
+    var out = optimizeSvgText(text);
+    if (out.length >= text.length) out = text;
+    var blob = new Blob([out], { type: 'image/svg+xml' });
+    var dims = (function () { var m = /viewBox\s*=\s*"([^"]+)"/i.exec(text); if (m) { var p = m[1].trim().split(/[\s,]+/); return { w: Math.round(Number(p[2])), h: Math.round(Number(p[3])) }; }
+      var w = /\bwidth\s*=\s*"([\d.]+)/i.exec(text), h = /\bheight\s*=\s*"([\d.]+)/i.exec(text); return { w: w ? Math.round(Number(w[1])) : 0, h: h ? Math.round(Number(h[1])) : 0 }; })();
+    void s;
+    return { blob: blob, format: 'svg', quality: 1, width: dims.w, height: dims.h, outWidth: dims.w, outHeight: dims.h, svgCleaned: out !== text };
+  }
+
+  // ---- run ----
+  async function run() {
+    if (state.busy || !state.queued.length) return;
+    var s = currentSettings();
+    var usage = readUsage();
+    var allowed = Math.max(0, FREE_PER_DAY - usage.count);
+    if (allowed <= 0) { showLimitNotice(); return; }
+    var batch = state.queued.slice(0, allowed);
+    state.busy = true; goBtn.disabled = true; goBtn.textContent = 'Compressing…';
+    var failed = 0;
+    for (var i = 0; i < batch.length; i++) {
+      var file = batch[i];
+      if (file.size > FREE_MAX_BYTES) { failed++; toast(file.name + ' is over 10 MB (Free limit)'); continue; }
+      try {
+        var out = isSvg(file) ? await compressSvg(file, s) : await compressRaster(file, s);
+        usage = readUsage(); usage.count += 1; writeUsage(usage);
+        state.results.push(buildResult(file, out, s));
+        state.queued.splice(state.queued.indexOf(file), 1);
+      } catch (err) {
+        failed++;
+        toast('Could not compress ' + file.name + ': ' + (err && err.message ? err.message : err));
+      }
+    }
+    state.busy = false; goBtn.textContent = 'Compress';
+    renderQueue(); renderResults();
+    if (readUsage().count >= FREE_PER_DAY) showLimitNotice();
+    void failed;
+  }
+  function buildResult(file, out, s) {
+    var result = {
+      id: 'r' + Math.random().toString(36).slice(2, 9),
+      name: file.name, bytesIn: file.size, bytesOut: out.blob.size,
+      formatIn: extOf(file.name).toUpperCase(), formatOut: out.format,
+      width: out.width, height: out.height, outWidth: out.outWidth, outHeight: out.outHeight,
+      quality: out.format === 'png' || out.format === 'svg' ? null : Math.round(out.quality * 100),
+      blob: out.blob, urlOrig: URL.createObjectURL(file), urlOut: URL.createObjectURL(out.blob),
+      outName: baseOf(file.name) + '.min.' + (out.format === 'jpeg' ? 'jpg' : out.format),
+      preset: s.preset, kept: out.blob.size >= file.size
+    };
+    return result;
+  }
+
+  function renderResults() {
+    var list = state.results;
+    if (!list.length) { if (!resultsEl.querySelector('.empty')) renderEmpty(); if (emptyEl) emptyEl.style.display = ''; totalsEl.innerHTML = ''; return; }
+    var old = resultsEl.querySelector('.empty'); if (old) old.remove();
+    var wrap = resultsEl.querySelector('.cards');
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'cards'; resultsEl.appendChild(wrap); }
+    wrap.innerHTML = '';
+    list.forEach(function (r) { wrap.appendChild(cardEl(r)); });
+    var bi = 0, bo = 0; list.forEach(function (r) { bi += r.bytesIn; bo += r.bytesOut; });
+    var saved = Math.max(0, bi - bo), pct = bi ? (saved / bi * 100) : 0;
+    totalsEl.innerHTML = list.length + ' file' + (list.length > 1 ? 's' : '') + ' · <b>' + fmtBytes(bi) + '</b> → <b>' + fmtBytes(bo) + '</b> · <span class="save">−' + pct.toFixed(1) + '%</span>' + (list.length > 1 ? ' &nbsp; <button class="btn-s solid" id="zip-btn" type="button">Download all (.zip)</button>' : '');
+    var zipBtn = $('zip-btn'); if (zipBtn) zipBtn.addEventListener('click', downloadZip);
+    titleEl.textContent = 'Results';
+  }
+  function renderEmpty() {
+    var d = document.createElement('div'); d.className = 'empty'; d.id = 'empty';
+    d.innerHTML = '<span>Nothing compressed yet. Pick a preset, drop files above and press <b style="color:#c9ccd4">Compress</b>. Every result shows the exact bytes before and after.</span><code>examples: hero.png · shot.jpg · icon.svg</code>';
+    resultsEl.appendChild(d);
+  }
+  function cardEl(r) {
+    var card = document.createElement('article'); card.className = 'card';
+    var diff = r.bytesIn - r.bytesOut, pct = r.bytesIn ? diff / r.bytesIn * 100 : 0;
+    var top = document.createElement('div'); top.className = 'top';
+    var name = document.createElement('div'); name.className = 'name';
+    name.textContent = r.name; var small = document.createElement('small'); small.textContent = r.formatIn + ' → ' + r.formatOut.toUpperCase() + (r.quality ? ' · q' + r.quality : '');
+    name.appendChild(small);
+    var nums = document.createElement('div'); nums.className = 'nums';
+    var pctEl = document.createElement('span'); pctEl.className = 'pct' + (pct > 0.05 ? '' : ' zero'); pctEl.textContent = (pct > 0.05 ? '−' : '') + Math.abs(pct).toFixed(1) + '%';
+    var sz = document.createElement('span'); sz.className = 'sz'; sz.innerHTML = fmtBytes(r.bytesIn) + ' → <b>' + fmtBytes(r.bytesOut) + '</b>';
+    nums.appendChild(pctEl); nums.appendChild(sz); top.appendChild(name); top.appendChild(nums);
+
+    var cmp = document.createElement('div'); cmp.className = 'compare'; cmp.style.setProperty('--pos', '50%');
+    var after = document.createElement('img'); after.className = 'after'; after.src = r.urlOut; after.alt = 'Compressed';
+    var before = document.createElement('img'); before.className = 'before'; before.src = r.urlOrig; before.alt = 'Original';
+    var divider = document.createElement('div'); divider.className = 'divider';
+    var tagB = document.createElement('span'); tagB.className = 'tag b'; tagB.textContent = 'Before ' + fmtBytes(r.bytesIn);
+    var tagA = document.createElement('span'); tagA.className = 'tag a'; tagA.textContent = 'After ' + fmtBytes(r.bytesOut);
+    var range = document.createElement('input'); range.type = 'range'; range.min = '0'; range.max = '100'; range.value = '50'; range.setAttribute('aria-label', 'Compare before and after');
+    range.addEventListener('input', function () { cmp.style.setProperty('--pos', range.value + '%'); });
+    cmp.appendChild(after); cmp.appendChild(before); cmp.appendChild(divider); cmp.appendChild(tagB); cmp.appendChild(tagA); cmp.appendChild(range);
+
+    var foot = document.createElement('div'); foot.className = 'foot';
+    var meta = document.createElement('div'); meta.className = 'meta';
+    var dimTxt = (r.width && r.height ? r.width + '×' + r.height : '') + (r.outWidth && r.outHeight && (r.outWidth !== r.width || r.outHeight !== r.height) ? ' → ' + r.outWidth + '×' + r.outHeight : '');
+    meta.innerHTML = '<b>' + (r.preset === 't500' ? '≤ 500 KB' : r.preset === 't1m' ? '≤ 1 MB' : r.preset) + '</b>' + (dimTxt ? ' · ' + dimTxt : '') + (r.kept ? '<br/>already smaller — kept original' : '');
+    var actions = document.createElement('div'); actions.className = 'actions';
+    var zoom = document.createElement('button'); zoom.type = 'button'; zoom.className = 'btn-s'; zoom.textContent = '1:1 zoom';
+    zoom.addEventListener('click', function () { cmp.classList.toggle('actual'); zoom.textContent = cmp.classList.contains('actual') ? 'Fit' : '1:1 zoom'; });
+    var dl = document.createElement('a'); dl.className = 'btn-s solid'; dl.href = r.urlOut; dl.download = r.outName; dl.textContent = 'Download';
+    actions.appendChild(zoom); actions.appendChild(dl); foot.appendChild(meta); foot.appendChild(actions);
+
+    card.appendChild(top); card.appendChild(cmp); card.appendChild(foot);
+    return card;
+  }
+
+  function showLimitNotice() {
+    if ($('limit-notice')) return;
+    var n = document.createElement('div'); n.className = 'notice'; n.id = 'limit-notice';
+    n.innerHTML = '<p><b>Free trial limit reached: 3 files today.</b> Pro ($' + PRICE_USD + ' one-time) removes the limit and adds the CLI, folder watch, PDF/GIF/video and the local MCP server.<small>Usage resets at local midnight · stored only in this browser</small></p>' +
+      '<a class="cta" href="' + CHECKOUT_URL + '" target="_blank" rel="noopener">Unlock Pro — $' + PRICE_USD + '</a>';
+    resultsEl.parentNode.appendChild(n);
+  }
+
+  // ---- ZIP (store method, no dependencies) ----
+  var CRC_TABLE = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { var c = 0xffffffff; for (var i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function u16(n) { return [n & 0xff, (n >>> 8) & 0xff]; }
+  function u32(n) { return [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff]; }
+  async function makeZip(results) {
+    var parts = [], central = [], offset = 0;
+    for (var i = 0; i < results.length; i++) {
+      var r = results[i];
+      var data = new Uint8Array(await r.blob.arrayBuffer());
+      var nameBytes = new TextEncoder().encode(r.outName);
+      var crc = crc32(data);
+      var local = [].concat([0x50, 0x4b, 0x03, 0x04], u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0));
+      parts.push(new Uint8Array(local), nameBytes, data);
+      central.push({ name: nameBytes, crc: crc, size: data.length, offset: offset });
+      offset += local.length + nameBytes.length + data.length;
+    }
+    var cdParts = [], cdSize = 0;
+    central.forEach(function (c) {
+      var h = [].concat([0x50, 0x4b, 0x01, 0x02], u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(c.crc), u32(c.size), u32(c.size), u16(c.name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset));
+      cdParts.push(new Uint8Array(h), c.name); cdSize += h.length + c.name.length;
+    });
+    var end = new Uint8Array([].concat([0x50, 0x4b, 0x05, 0x06], u16(0), u16(0), u16(central.length), u16(central.length), u32(cdSize), u32(offset), u16(0)));
+    return new Blob(parts.concat(cdParts, [end]), { type: 'application/zip' });
+  }
+  async function downloadZip() {
+    var blob = await makeZip(state.results);
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crisp-shrink-' + state.results.length + '-files.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  // ---- events ----
+  drop.addEventListener('click', function (e) { if (e.target === pick) return; fileInput.click(); });
+  pick.addEventListener('click', function (e) { e.stopPropagation(); fileInput.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener('change', function () { addFiles(fileInput.files); fileInput.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'dragend'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+  document.addEventListener('paste', function (e) { if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) addFiles(e.clipboardData.files); });
+  goBtn.addEventListener('click', run);
+
+  syncControls();
+  renderQueue();
+
+  // exposed for the automated interaction test
+  window.__crispShrink = { state: state, makeZip: makeZip, optimizeSvgText: optimizeSvgText };
+})();
+</script>
+</body>
+</html>
